@@ -1,0 +1,122 @@
+{
+  "url": "https://bilkom.pl/podroz?basketKey=&carrierKeys=PZ%2CP2%2CP3%2CP1%2CP5%2CP7%2CP9%2CP0%2CO1%2CP4&trainGroupKeys=G.EXPRESS_TRAINS%2CG.FAST_TRAINS%2CG.REGIONAL_TRAINS&returnForOrderKey=&fromStation=Ostro%C5%82%C4%99ka&poczatkowa=A%3D1%40O%3DOstro%C5%82%C4%99ka%40X%3D21617142%40Y%3D53056133%40U%3D51%40L%3D5102624%40B%3D1%40p%3D1775733149%40&toStation=WARSZAWA-&docelowa=A%3D1%40O%3DWARSZAWA-%40X%3D21001417%40Y%3D52224729%40U%3D51%40L%3D5196003%40B%3D1%40p%3D1775733149%40&middleStation1=&posrednia1=&posrednia1czas=&middleStation2=&posrednia2=&posrednia2czas=&data=110420261531&date=11%2F04%2F2026&time=15%3A31&minChangeTime=&przyjazd=false&bilkomAvailOnly=on",
+  "title": "Rozkład jazdy i bilety PKP - Bilkom",
+  "tripRowCountGuess": 34,
+  "visibleButtons": [
+    {
+      "text": "Szukaj połączenia",
+      "id": "search-btn",
+      "classes": "btn btn-white btn-lg text-uppercase"
+    },
+    {
+      "text": "+",
+      "id": null,
+      "classes": "ol-zoom-in"
+    },
+    {
+      "text": "−",
+      "id": null,
+      "classes": "ol-zoom-out"
+    },
+    {
+      "text": "⇧",
+      "id": null,
+      "classes": "ol-rotate-reset"
+    },
+    {
+      "text": "i",
+      "id": null,
+      "classes": null
+    },
+    {
+      "text": "⤢",
+      "id": null,
+      "classes": "ol-full-screen-false"
+    },
+    {
+      "text": "kl. 1 KUP BILET",
+      "id": null,
+      "classes": "btn submit-btn"
+    },
+    {
+      "text": "Udostępnij",
+      "id": "shareTripBtn",
+      "classes": "btn btn-primary btn-sm btn-margin-left"
+    },
+    {
+      "text": "kl. 1 KUP BILET",
+      "id": null,
+      "classes": "btn submit-btn"
+    },
+    {
+      "text": "Udostępnij",
+      "id": "shareTripBtn",
+      "classes": "btn btn-primary btn-sm btn-margin-left"
+    },
+    {
+      "text": "kl. 1 KUP BILET",
+      "id": null,
+      "classes": "btn submit-btn"
+    },
+    {
+      "text": "Udostępnij",
+      "id": "shareTripBtn",
+      "classes": "btn btn-primary btn-sm btn-margin-left"
+    },
+    {
+      "text": "kl. 1 KUP BILET",
+      "id": null,
+      "classes": "btn submit-btn"
+    },
+    {
+      "text": "Udostępnij",
+      "id": "shareTripBtn",
+      "classes": "btn btn-primary btn-sm btn-margin-left"
+    },
+    {
+      "text": "kl. 1 KUP BILET",
+      "id": null,
+      "classes": "btn submit-btn"
+    },
+    {
+      "text": "Udostępnij",
+      "id": "shareTripBtn",
+      "classes": "btn btn-primary btn-sm btn-margin-left"
+    },
+    {
+      "text": "kl. 1 KUP BILET",
+      "id": null,
+      "classes": "btn submit-btn"
+    },
+    {
+      "text": "Udostępnij",
+      "id": "shareTripBtn",
+      "classes": "btn btn-primary btn-sm btn-margin-left"
+    },
+    {
+      "text": "",
+      "id": null,
+      "classes": "close"
+    },
+    {
+      "text": "Przejdź do zakupu",
+      "id": "new-order",
+      "classes": "btn btn-md btn-primary text-uppercase btn-icon-left col-xs-12"
+    },
+    {
+      "text": "Skopiuj link",
+      "id": null,
+      "classes": "btn btn-md btn-primary text-uppercase btn-icon-left"
+    },
+    {
+      "text": "Anuluj",
+      "id": null,
+      "classes": "btn btn-md btn-default text-uppercase btn-icon-left"
+    },
+    {
+      "text": "Przejdź do serwisu",
+      "id": "acceptCookiesBtnId",
+      "classes": "btn btn-md btn-white"
+    }
+  ]
+}
