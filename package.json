@@ -1,0 +1,13 @@
+{
+  "name": "bilkom-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Experimental MCP server for exploring Bilkom integration boundaries.",
+  "scripts": {
+    "dev": "node --experimental-strip-types src/index.ts",
+    "start": "node --experimental-strip-types src/index.ts",
+    "check": "node --experimental-strip-types --eval \"import('./src/index.ts')\"",
+    "smoke": "printf '%s\\n%s\\n%s\\n%s\\n%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{},\"clientInfo\":{\"name\":\"smoke-test\",\"version\":\"0.0.0\"}}}' '{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}' '{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"search_connections\",\"arguments\":{\"from\":\"Warszawa Centralna\",\"to\":\"Krakow Glowny\",\"date\":\"2026-04-15\",\"passengers\":1}}}' '{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"search_connections\",\"arguments\":{\"from\":\"Gdansk Glowny\",\"to\":\"Poznan Glowny\",\"date\":\"2026-04-16\",\"passengers\":2}}}' '{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"search_connections\",\"arguments\":{\"from\":\"Wroclaw Glowny\",\"to\":\"Katowice\",\"date\":\"2026-04-17\"}}}' | node --experimental-strip-types src/index.ts"
+  }
+}
