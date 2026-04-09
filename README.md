@@ -6,8 +6,8 @@ Eksperymentalny serwer MCP do sprawdzenia, jakie problemy pojawią się przy int
 
 - wystawia minimalny serwer MCP po `stdio`
 - udostępnia narzędzie `search_connections`
-- zwraca odpowiedź ze stubowego adaptera BILKOM
-- zachowuje granicę integracji, żeby później podmienić `stub` na prawdziwe requesty
+- odpala pythonowy adapter BILKOM i zwraca live search results
+- trzyma capture i reverse-engineering osobno w `capture/`
 
 ## Jak uruchomić
 
@@ -22,6 +22,21 @@ Serwer przyjmuje komunikaty JSON-RPC po jednej linii. Przykład:
 {"jsonrpc":"2.0","id":2,"method":"tools/list"}
 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"search_connections","arguments":{"from":"Warszawa Centralna","to":"Krakow Glowny","date":"2026-04-15","passengers":1}}}
 ```
+
+## Claude Desktop
+
+Do local dev najprościej podpiąć ten serwer jako lokalny MCP po `stdio`.
+
+Przykładowa konfiguracja jest w [claude-desktop.example.json](/Users/pgolinski/Documents/bilkom-mcp/claude-desktop.example.json).
+
+Najważniejsze:
+
+- ustaw `command` na absolutną ścieżkę do binarki `node`
+- przekaż `--experimental-strip-types` i ścieżkę do [src/index.ts](/Users/pgolinski/Documents/bilkom-mcp/src/index.ts)
+- serwer sam znajdzie [python/bilkom_search.py](/Users/pgolinski/Documents/bilkom-mcp/python/bilkom_search.py), więc nie musi polegać na `cwd`
+- najlepiej jawnie ustawić `PYTHON_BIN`, bo Claude Desktop często startuje z uboższym `PATH` niż terminal
+
+Po podpięciu powinieneś zobaczyć narzędzie `search_connections`.
 
 ## Gdzie zaczną się schody
 

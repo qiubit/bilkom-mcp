@@ -1,5 +1,14 @@
 import { createInterface } from "node:readline";
+import { execFile } from "node:child_process";
+import { dirname, join } from "node:path";
 import process from "node:process";
+import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
+
+const execFileAsync = promisify(execFile);
+const currentFilePath = fileURLToPath(import.meta.url);
+const repoRoot = join(dirname(currentFilePath), "..");
+const pythonBin = process.env.PYTHON_BIN ?? "python3";
 
 type JsonRpcId = string | number | null;
 
@@ -25,6 +34,7 @@ type SearchConnectionsInput = {
   from: string;
   to: string;
   date: string;
+  time?: string;
   passengers?: number;
 };
 
@@ -36,10 +46,18 @@ type ConnectionResult = {
   departureTime: string;
   arrivalTime: string;
   price: {
-    amount: string;
+    amount: string | null;
     currency: "PLN";
-    source: "mock";
+    source: "mock" | "html";
   };
+  segments?: Array<{
+    from: string;
+    to: string;
+    departureTime: string;
+    arrivalTime: string;
+    train: string;
+  }>;
+  sellUntilEpochMs?: number;
   notes: string[];
 };
 
@@ -53,42 +71,98 @@ type BilkomSearchResult = {
   };
 };
 
+type PythonSearchSuccess = {
+  mode: "live";
+  provider: "bilkom";
+  searchUrl: string;
+  resolvedStations: {
+    from: { name: string; id: string; extId: string | null };
+    to: { name: string; id: string; extId: string | null };
+  };
+  warnings: string[];
+  connections: Array<{
+    id: string;
+    departureStation: string;
+    arrivalStation: string;
+    departureTime: string;
+    arrivalTime: string;
+    price: {
+      amount: string | null;
+      currency: "PLN";
+      source: "html";
+    };
+    segments?: Array<{
+      from: string;
+      to: string;
+      departureTime: string;
+      arrivalTime: string;
+      train: string;
+    }>;
+    sellUntilEpochMs?: number;
+    notes: string[];
+  }>;
+};
+
+type PythonSearchError = {
+  mode: "error";
+  error: string;
+  message: string;
+};
+
 class BilkomAdapter {
   async searchConnections(input: SearchConnectionsInput): Promise<BilkomSearchResult> {
+    const pythonScript = join(repoRoot, "python", "bilkom_search.py");
+    const args = [
+      pythonScript,
+      "--from",
+      input.from,
+      "--to",
+      input.to,
+      "--date",
+      input.date,
+      "--limit",
+      "5"
+    ];
+
+    if (input.time) {
+      args.push("--time", input.time);
+    }
+
+    const { stdout } = await execFileAsync(pythonBin, args, {
+      cwd: repoRoot,
+      maxBuffer: 5 * 1024 * 1024
+    });
+
+    const parsed = JSON.parse(stdout) as PythonSearchSuccess | PythonSearchError;
+
+    if (parsed.mode === "error") {
+      throw new Error(`${parsed.error}: ${parsed.message}`);
+    }
+
     return {
-      mode: "stub",
-      warnings: [
-        "Bilkom adapter is running in stub mode.",
-        "Live search is intentionally disabled until request shape, anti-bot behavior, and TOS risk are understood."
-      ],
+      mode: "live",
+      warnings: parsed.warnings,
       debug: {
-        reverseEngineeringReady: false,
+        reverseEngineeringReady: true,
         missingPieces: [
-          "search request endpoint and payload contract",
-          "session and anti-bot requirements",
-          "station identifiers and normalization rules",
-          "fare and seat availability parsing"
+          "purchase flow",
+          "refund flow",
+          "passenger-specific pricing and discounts",
+          "hardening HTML parser against Bilkom markup changes"
         ]
       },
-      connections: [
-        {
-          id: `stub:${slugify(input.from)}:${slugify(input.to)}:${input.date}:1`,
-          provider: "bilkom",
-          departureStation: input.from,
-          arrivalStation: input.to,
-          departureTime: `${input.date}T08:00:00+02:00`,
-          arrivalTime: `${input.date}T10:41:00+02:00`,
-          price: {
-            amount: "79.00",
-            currency: "PLN",
-            source: "mock"
-          },
-          notes: [
-            "Synthetic response for MCP contract testing.",
-            `Passenger count requested: ${input.passengers ?? 1}.`
-          ]
-        }
-      ]
+      connections: parsed.connections.map((connection) => ({
+        id: connection.id,
+        provider: "bilkom",
+        departureStation: connection.departureStation,
+        arrivalStation: connection.arrivalStation,
+        departureTime: connection.departureTime,
+        arrivalTime: connection.arrivalTime,
+        price: connection.price,
+        segments: connection.segments,
+        sellUntilEpochMs: connection.sellUntilEpochMs,
+        notes: connection.notes
+      }))
     };
   }
 }
@@ -116,10 +190,12 @@ function isSearchConnectionsInput(value: unknown): value is SearchConnectionsInp
 
   const candidate = value as Record<string, unknown>;
   const passengers = candidate.passengers;
+  const time = candidate.time;
 
   return typeof candidate.from === "string" &&
     typeof candidate.to === "string" &&
     typeof candidate.date === "string" &&
+    (time === undefined || typeof time === "string") &&
     (passengers === undefined || typeof passengers === "number");
 }
 
@@ -169,6 +245,7 @@ async function handleRequest(request: JsonRpcRequest): Promise<JsonRpcResponse |
                 from: { type: "string", description: "Departure station name." },
                 to: { type: "string", description: "Arrival station name." },
                 date: { type: "string", description: "Departure date in YYYY-MM-DD format." },
+                time: { type: "string", description: "Departure time in HH:MM format. Defaults to 08:00." },
                 passengers: { type: "number", description: "Number of passengers." }
               },
               required: ["from", "to", "date"],
@@ -191,6 +268,7 @@ async function handleRequest(request: JsonRpcRequest): Promise<JsonRpcResponse |
             from: "string",
             to: "string",
             date: "YYYY-MM-DD",
+            time: "HH:MM?",
             passengers: "number?"
           }
         });

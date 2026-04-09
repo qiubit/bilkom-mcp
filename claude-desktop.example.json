@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "bilkom-mcp": {
+      "command": "/Users/pgolinski/.nvm/versions/node/v22.14.0/bin/node",
+      "args": [
+        "--experimental-strip-types",
+        "/Users/pgolinski/Documents/bilkom-mcp/src/index.ts"
+      ],
+      "env": {
+        "PYTHON_BIN": "/opt/miniconda3/bin/python3",
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/opt/miniconda3/bin"
+      }
+    }
+  }
+}
