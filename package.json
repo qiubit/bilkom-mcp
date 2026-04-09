@@ -5,6 +5,10 @@
   "type": "module",
   "description": "Experimental MCP server for exploring Bilkom integration boundaries.",
   "scripts": {
+    "build": "npm run build:apps",
+    "build:app:connections": "cross-env APP_ENTRY=connections vite build",
+    "build:app:purchase-handoff": "cross-env APP_ENTRY=purchase-handoff vite build",
+    "build:apps": "npm run build:app:connections && npm run build:app:purchase-handoff",
     "dev": "node --experimental-strip-types src/index.ts",
     "start": "node --experimental-strip-types src/index.ts",
     "check": "node --experimental-strip-types --eval \"import('./src/index.ts')\"",
@@ -13,6 +17,22 @@
     "capture:bilkom-search": "node capture/scripts/capture-bilkom-search.mjs"
   },
   "devDependencies": {
-    "playwright": "^1.59.1"
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^25.5.2",
+    "concurrently": "^9.2.1",
+    "cross-env": "^10.1.0",
+    "playwright": "^1.59.1",
+    "tsx": "^4.21.0",
+    "typescript": "^6.0.2",
+    "vite": "^8.0.8",
+    "vite-plugin-singlefile": "^2.3.2"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.5.0",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "zod": "^4.3.6"
   }
 }

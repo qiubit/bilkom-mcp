@@ -10,6 +10,7 @@ Projekt potrafi już:
 - robić live search połączeń z BILKOM
 - przygotować oficjalny krok zakupu przez `POST /koszyk`
 - wygenerować lokalny handoff URL do kontynuacji zakupu w Bilkom
+- renderować 2 MCP Apps dla hostów wspierających `ext-apps`
 - trzymać capture i reverse-engineering osobno w `capture/`
 
 To nie jest jeszcze pełna automatyzacja zakupu. Finalny checkout, dane pasażera i płatność nadal dzieją się po stronie Bilkom.
@@ -25,13 +26,32 @@ Serwer wystawia 3 główne narzędzia:
 - `create_purchase_handoff`
   Tworzy tymczasowy lokalny URL, który auto-submituje formularz do `https://bilkom.pl/koszyk`, żeby user mógł dokończyć zakup w oficjalnym checkoutcie Bilkom.
 
+## MCP Apps
+
+Projekt ma teraz dwa widgety MCP App:
+
+- `Bilkom Connections App`
+  Podpięta pod `search_connections`. Pokazuje listę połączeń, segmenty trasy i przyciski wyboru konkretnego połączenia.
+- `Bilkom Purchase Handoff App`
+  Podpięta pod `create_purchase_handoff`. Pokazuje podsumowanie wybranego przejazdu, status koszyka i przycisk przejścia do Bilkom.
+
+Przepływ wygląda tak:
+
+1. `search_connections` zwraca wyniki i renderuje widget z połączeniami
+2. user klika przycisk przy wybranym połączeniu
+3. widget wywołuje `create_purchase_handoff`
+4. host renderuje drugi widget z linkiem do checkoutu
+
 ## Quick Start
 
 ### 1. Uruchomienie lokalne
 
 ```bash
+npm run build:apps
 npm run dev
 ```
+
+`npm run build:apps` buduje oba widoki HTML do [src/apps/dist](/Users/pgolinski/Documents/bilkom-mcp/src/apps/dist), skąd serwer ładuje zasoby `ui://...`.
 
 Serwer przyjmuje komunikaty JSON-RPC po jednej linii. Minimalny przykład:
 
@@ -60,6 +80,25 @@ Po podpięciu powinieneś zobaczyć:
 - `prepare_purchase`
 - `create_purchase_handoff`
 
+Jeśli host wspiera MCP Apps, `search_connections` i `create_purchase_handoff` powinny dodatkowo renderować widgety.
+
+### 3. Test widgetów
+
+Najprostszy test w Claude Desktop:
+
+```text
+Chcę kupić bilet z Ostrołęki do Warszawy Centralnej na 11 kwietnia 2026 po 15:31.
+```
+
+Oczekiwany przebieg:
+
+1. Claude wywołuje `search_connections`
+2. pojawia się widget z listą połączeń
+3. klikasz `Wybierz to połączenie`
+4. host wywołuje `create_purchase_handoff`
+5. pojawia się drugi widget z przyciskiem `Przejdź do Bilkom`
+6. kliknięcie prowadzi do lokalnego handoff URL, który przekierowuje do oficjalnego koszyka Bilkom
+
 ## Realistyczny Flow
 
 Najbardziej naturalny scenariusz dla Claude Desktop wygląda tak:
@@ -75,6 +114,7 @@ W praktyce:
 - `search_connections` służy do wyboru połączenia
 - `prepare_purchase` służy do potwierdzenia, że koszyk Bilkom się otwiera
 - `create_purchase_handoff` służy do oddania userowi linku do kontynuacji zakupu
+- w hostach wspierających MCP Apps najwygodniejszy flow to `search_connections` -> `create_purchase_handoff`
 
 Ważne:
 
@@ -112,7 +152,11 @@ Docelowo Claude powinien sam przejść przez:
 ## Repo Layout
 
 - [src/index.ts](/Users/pgolinski/Documents/bilkom-mcp/src/index.ts)
-  Minimalny serwer MCP i lokalny handoff server.
+  Serwer MCP oparty o SDK i rejestracja zasobów MCP App.
+- [src/bilkom.ts](/Users/pgolinski/Documents/bilkom-mcp/src/bilkom.ts)
+  Logika Bilkom, handoff server i integracja z klientem Python.
+- [src/apps](/Users/pgolinski/Documents/bilkom-mcp/src/apps)
+  Źródła dwóch widgetów MCP App.
 - [python/bilkom_search.py](/Users/pgolinski/Documents/bilkom-mcp/python/bilkom_search.py)
   Reverse-engineered klient Bilkom dla search i prepare-purchase.
 - [capture/README.md](/Users/pgolinski/Documents/bilkom-mcp/capture/README.md)
