@@ -78,6 +78,31 @@ def request_text(opener: urllib.request.OpenerDirector, url: str) -> str:
         return response.read().decode("utf-8", errors="replace")
 
 
+def post_form(
+    opener: urllib.request.OpenerDirector,
+    url: str,
+    payload: dict[str, str],
+    referer_url: str,
+) -> tuple[str, int, str]:
+    request = urllib.request.Request(
+        url,
+        data=urllib.parse.urlencode(payload).encode("utf-8"),
+        headers={
+            "accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "content-type": "application/x-www-form-urlencoded",
+            "referer": referer_url,
+            "user-agent": USER_AGENT,
+        },
+        method="POST",
+    )
+    with opener.open(request, timeout=30) as response:
+        return (
+            response.geturl(),
+            response.status,
+            response.read().decode("utf-8", errors="replace"),
+        )
+
+
 def post_json(
     opener: urllib.request.OpenerDirector,
     url: str,
@@ -235,6 +260,21 @@ def parse_price_from_api(payload: dict) -> str | None:
     return f"{total_price / 100:.2f}"
 
 
+def extract_form_fields(form_html: str) -> dict[str, str]:
+    fields = {}
+
+    for input_html in re.findall(r"<input\b[^>]*>", form_html):
+        name_match = re.search(r'name="([^"]+)"', input_html)
+        value_match = re.search(r'value="([^"]*)"', input_html)
+
+        if not name_match or value_match is None:
+            continue
+
+        fields[name_match.group(1)] = html.unescape(value_match.group(1))
+
+    return fields
+
+
 def extract_pricing_payload(details_html: str, trip_id: str, index: int) -> dict:
     items = re.findall(r'data-partoftrip="([^"]+)"[^>]*data-partoftripobj="([^"]+)"', details_html)
     offered_trains = []
@@ -269,6 +309,21 @@ def extract_meta_content(html_text: str, meta_name: str) -> str | None:
     return match.group(1) if match else None
 
 
+def summarize_cart_page(html_text: str, final_url: str, status: int) -> dict:
+    title_match = re.search(r"<title>(.*?)</title>", html_text, re.S)
+
+    return {
+        "url": final_url,
+        "status": status,
+        "title": " ".join(title_match.group(1).split()) if title_match else None,
+        "containsCartKeyword": "koszyk" in html_text.lower(),
+        "containsPassengerKeyword": "pasażer" in html_text.lower(),
+        "containsLoginKeyword": "zaloguj" in html_text.lower(),
+        "containsPaymentKeyword": "płatno" in html_text.lower(),
+        "snippet": " ".join(re.sub(r"<[^>]+>", " ", html_text).split())[:500],
+    }
+
+
 def parse_results(
     opener: urllib.request.OpenerDirector,
     html_text: str,
@@ -280,10 +335,7 @@ def parse_results(
     card_pattern = re.compile(
         r'<div class="buy-tickets-wrapper(?P<class_extra>[^"]*)"[^>]*>'
         r'(?P<body>.*?)'
-        r'<form method="POST" action="/koszyk">.*?'
-        r'<input type="hidden" name="tripId" class="tripId" value="(?P<trip_id>[^"]+)".*?'
-        r'<input type="hidden" name="stationChanged" value="(?P<station_changed>[^"]*)".*?'
-        r'</form>.*?'
+        r'(?P<form_html><form method="POST" action="/koszyk">.*?</form>)'
         r'(?P<warning><h6 class="dayWarning"[^>]*>.*?</h6>)?',
         re.S,
     )
@@ -298,7 +350,8 @@ def parse_results(
 
     for index, match in enumerate(cards):
         body = match.group("body")
-        trip_id = html.unescape(match.group("trip_id"))
+        purchase_fields = extract_form_fields(match.group("form_html"))
+        trip_id = purchase_fields.get("tripId", "")
         segments = parse_trip_id(trip_id)
 
         if not segments:
@@ -327,7 +380,7 @@ def parse_results(
             normalized_price = parse_price_from_api(pricing_response)
 
         class_extra = match.group("class_extra")
-        station_changed = html.unescape(match.group("station_changed"))
+        station_changed = purchase_fields.get("stationChanged", "")
         notes = []
 
         if "best-price" in class_extra or "cheapest" in class_extra:
@@ -350,6 +403,11 @@ def parse_results(
                 "currency": "PLN",
                 "source": "html",
             },
+            "purchase": {
+                "action": "https://bilkom.pl/koszyk",
+                "method": "POST",
+                "fields": purchase_fields,
+            },
             "segments": segments,
             "notes": notes,
         }
@@ -365,7 +423,13 @@ def parse_results(
     return results
 
 
-def run_search(from_query: str, to_query: str, date_text: str, time_text: str, limit: int) -> dict:
+def perform_search(
+    from_query: str,
+    to_query: str,
+    date_text: str,
+    time_text: str,
+    limit: int,
+) -> tuple[urllib.request.OpenerDirector, str, Station, Station, list[str], list[dict]]:
     opener = build_opener()
     from_station = resolve_station(opener, from_query, "FROMSTATION")
     to_station = resolve_station(opener, to_query, "TOSTATION")
@@ -385,6 +449,18 @@ def run_search(from_query: str, to_query: str, date_text: str, time_text: str, l
         warnings.append(f"Destination resolved to '{to_station.name}'.")
     if normalize(from_station.name) != normalize(from_query):
         warnings.append(f"Origin resolved to '{from_station.name}'.")
+
+    return opener, search_url, from_station, to_station, warnings, connections
+
+
+def run_search(from_query: str, to_query: str, date_text: str, time_text: str, limit: int) -> dict:
+    _, search_url, from_station, to_station, warnings, connections = perform_search(
+        from_query,
+        to_query,
+        date_text,
+        time_text,
+        limit,
+    )
 
     return {
         "mode": "live",
@@ -407,6 +483,87 @@ def run_search(from_query: str, to_query: str, date_text: str, time_text: str, l
     }
 
 
+def run_prepare_purchase(
+    from_query: str,
+    to_query: str,
+    date_text: str,
+    time_text: str,
+    limit: int,
+    connection_index: int,
+    connection_id: str | None,
+) -> dict:
+    opener, search_url, from_station, to_station, warnings, connections = perform_search(
+        from_query,
+        to_query,
+        date_text,
+        time_text,
+        limit,
+    )
+
+    if connection_id:
+        selected_index = next(
+            (index for index, connection in enumerate(connections) if connection.get("id") == connection_id),
+            None,
+        )
+
+        if selected_index is None:
+            raise BilkomError(
+                "Requested connectionId was not found in the refreshed Bilkom results. "
+                "Reuse the exact same from/to/date/time values as in search_connections."
+            )
+    else:
+        if connection_index < 0 or connection_index >= len(connections):
+            raise BilkomError(
+                f"Connection index {connection_index} is out of range for {len(connections)} parsed connection(s)."
+            )
+        selected_index = connection_index
+
+    selected = connections[selected_index]
+    purchase = selected.get("purchase")
+
+    if not purchase:
+        raise BilkomError("Selected connection does not expose purchase form data.")
+
+    post_url, post_status, post_body = post_form(
+        opener,
+        purchase["action"],
+        purchase["fields"],
+        search_url,
+    )
+
+    cart_preview = summarize_cart_page(post_body, post_url, post_status)
+
+    if not cart_preview["snippet"]:
+        try:
+            cart_html = request_text(opener, "https://bilkom.pl/koszyk")
+            cart_preview = summarize_cart_page(cart_html, "https://bilkom.pl/koszyk", 200)
+        except Exception as error:
+            warnings.append(f"Could not fetch cart preview after POST /koszyk: {error}")
+
+    return {
+        "mode": "purchase_ready",
+        "provider": "bilkom",
+        "searchUrl": search_url,
+        "resolvedStations": {
+            "from": {
+                "name": from_station.name,
+                "id": from_station.station_id,
+                "extId": from_station.ext_id,
+            },
+            "to": {
+                "name": to_station.name,
+                "id": to_station.station_id,
+                "extId": to_station.ext_id,
+            },
+        },
+        "warnings": warnings,
+        "selectedConnectionIndex": selected_index,
+        "selectedConnection": selected,
+        "purchase": purchase,
+        "cartPreview": cart_preview,
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Experimental Bilkom search-only client.")
     parser.add_argument("--from", dest="from_station", required=True)
@@ -414,10 +571,24 @@ def main() -> int:
     parser.add_argument("--date", required=True, help="Date in YYYY-MM-DD format.")
     parser.add_argument("--time", default=DEFAULT_TIME, help="Time in HH:MM format.")
     parser.add_argument("--limit", type=int, default=5)
+    parser.add_argument("--prepare-purchase", action="store_true")
+    parser.add_argument("--connection-index", type=int, default=0)
+    parser.add_argument("--connection-id")
     args = parser.parse_args()
 
     try:
-        result = run_search(args.from_station, args.to_station, args.date, args.time, args.limit)
+        if args.prepare_purchase:
+            result = run_prepare_purchase(
+                args.from_station,
+                args.to_station,
+                args.date,
+                args.time,
+                args.limit,
+                args.connection_index,
+                args.connection_id,
+            )
+        else:
+            result = run_search(args.from_station, args.to_station, args.date, args.time, args.limit)
     except Exception as error:
         payload = {
             "mode": "error",

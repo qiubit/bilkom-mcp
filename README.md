@@ -38,6 +38,20 @@ Najważniejsze:
 
 Po podpięciu powinieneś zobaczyć narzędzie `search_connections`.
 
+### Realistyczny scenariusz dla Claude
+
+1. User: "Znajdź mi połączenia z Ostrołęki do Warszawy Centralnej 11 kwietnia 2026 po 15:30."
+2. Claude: wywołuje `search_connections`, pokazuje kilka opcji i pyta, którą wybrać.
+3. User: "Biorę drugą opcję."
+4. Claude: wywołuje `create_purchase_handoff`, najlepiej przekazując `connectionId` z wybranego wyniku.
+5. Claude: oddaje `handoff.url` i mówi userowi, że to link do kontynuacji zakupu w oficjalnym checkoutcie Bilkom.
+
+W skrócie:
+
+- `search_connections` służy do wyboru połączenia
+- `prepare_purchase` służy do potwierdzenia, że koszyk Bilkom się otwiera
+- `create_purchase_handoff` służy do oddania userowi linku do kontynuacji zakupu
+
 ## Gdzie zaczną się schody
 
 - wykrycie prawdziwego endpointu wyszukiwania i formatu payloadu
